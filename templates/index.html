@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Study Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/static/style.css"/>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+          </svg>
+        </div>
+        <span class="brand-name">Study Assistant</span>
+      </div>
+      <p class="brand-tagline">AI-powered notes, assignments &amp; summaries — from any source</p>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="layout">
+
+      <!-- ── LEFT: Form ── -->
+      <div class="pane pane-form">
+        <form method="POST" enctype="multipart/form-data" id="mainForm">
+
+          <!-- Source Type -->
+          <div class="section-title">Source</div>
+          <input type="hidden" name="source_type" id="sourceInput" value="{{ source_type }}"/>
+          <div class="tabs" role="tablist">
+            <button type="button" class="tab {% if source_type == 'topic' %}active{% endif %}" data-tab="topic">Topic</button>
+            <button type="button" class="tab {% if source_type == 'url' %}active{% endif %}" data-tab="url">Website URL</button>
+            <button type="button" class="tab {% if source_type == 'file' %}active{% endif %}" data-tab="file">Upload File</button>
+          </div>
+
+          <!-- Topic (always visible) -->
+          <div class="field mt-12">
+            <label for="topic">Topic / Title</label>
+            <input type="text" id="topic" name="topic"
+              placeholder="e.g. Photosynthesis, World War II, Newton's Laws…"
+              value="{{ topic }}" autocomplete="off"/>
+          </div>
+
+          <!-- URL Panel -->
+          <div class="tab-panel {% if source_type != 'url' %}hidden{% endif %}" id="panel-url">
+            <div class="field">
+              <label for="url">Website URL</label>
+              <input type="url" id="url" name="url"
+                placeholder="https://en.wikipedia.org/wiki/…"
+                value="{{ url_val }}"/>
+              <p class="hint">We'll extract the text content from this page.</p>
+            </div>
+          </div>
+
+          <!-- File Panel -->
+          <div class="tab-panel {% if source_type != 'file' %}hidden{% endif %}" id="panel-file">
+            <div class="drop-zone" id="dropZone">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#a0aec0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <p class="drop-text">Drag &amp; drop or <label for="document" class="browse-link">browse files</label></p>
+              <p class="drop-hint">Supports PDF, DOCX, TXT</p>
+              <input type="file" id="document" name="document" accept=".pdf,.docx,.txt"/>
+              <p class="file-name" id="fileName"></p>
+            </div>
+          </div>
+
+          <!-- Generate Mode -->
+          <div class="section-title mt-24">Generate</div>
+          <div class="mode-grid">
+            {% for key, label in labels.items() %}
+            <label class="mode-card {% if mode == key %}active{% endif %}">
+              <input type="radio" name="mode" value="{{ key }}" {% if mode == key %}checked{% endif %}/>
+              <span class="mode-icon">{{ icons[key] }}</span>
+              <span class="mode-label">{{ label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+
+          <!-- Word Limit -->
+          <div class="section-title mt-24">Word Limit</div>
+          <div class="slider-wrap">
+            <div class="slider-labels">
+              <span>Brief</span>
+              <span class="slider-value" id="wordDisplay">{{ word_limit }} words</span>
+              <span>Detailed</span>
+            </div>
+            <input type="range" name="word_limit" id="wordSlider"
+              min="100" max="1000" step="50" value="{{ word_limit }}"/>
+            <div class="slider-ticks">
+              <span>100</span><span>300</span><span>500</span><span>750</span><span>1000</span>
+            </div>
+          </div>
+
+          <!-- Submit -->
+          <button type="submit" class="btn-generate" id="submitBtn">
+            <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+            </svg>
+            <span id="btnText">Generate</span>
+          </button>
+
+        </form>
+      </div>
+
+      <!-- ── RIGHT: Output ── -->
+      <div class="pane pane-output">
+        {% if error %}
+        <div class="alert">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          {{ error }}
+        </div>
+        {% endif %}
+
+        {% if output %}
+        <div class="output-card" id="printArea">
+          <div class="output-header no-print">
+            <div class="output-meta">
+              <span class="output-badge">{{ icons[mode] }} {{ labels[mode] }}</span>
+              <span class="output-topic">{{ topic }}</span>
+              {% if source_label %}
+              <span class="output-source">{{ source_label }}</span>
+              {% endif %}
+            </div>
+            <button class="btn-pdf" onclick="window.print()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <rect x="6" y="14" width="12" height="8"/>
+              </svg>
+              Download PDF
+            </button>
+          </div>
+          <div class="print-title">{{ labels[mode] }}: {{ topic }}</div>
+          <div class="output-body">{{ output | replace('\n', '<br>') | safe }}</div>
+        </div>
+
+        {% else %}
+        <div class="empty-state">
+          <div class="empty-icon">✨</div>
+          <p class="empty-title">Your output will appear here</p>
+          <p class="empty-sub">Fill in the form and hit Generate to get started.</p>
+        </div>
+        {% endif %}
+      </div>
+
+    </div><!-- /layout -->
+  </main>
+
+  <script src="/static/script.js"></script>
+</body>
+</html>
